@@ -1,28 +1,32 @@
 name: RAG Evaluation
 
 on:
+  push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   evals:
     runs-on: ubuntu-latest
-
     env:
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
 
       - name: Cache local embedding model
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.cache/huggingface/hub
           key: ${{ runner.os }}-all-minilm-l6-v2
@@ -31,6 +35,13 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+
+      - name: Seed documents and eval questions
+        run: python scripts/seed_demo_data.py
+
+      - name: Build the local search index
+        run: |
+          python -c "from pathlib import Path; from rag_pipeline import index_document_folder; print('chunks indexed:', index_document_folder(Path('data/company_docs')))"
 
       - name: Run RAG evals
         run: python evals/run_evals.py
